@@ -615,7 +615,7 @@ class DungeonGame:
         显示背包
         """
         if self.state != GAME_STATES["INVENTORY"]:
-            self.previous_state = self.state
+            self._state_before_inventory = self.state
             self.state = GAME_STATES["INVENTORY"]
             self._update_inventory_display()
     
@@ -623,11 +623,14 @@ class DungeonGame:
         """
         隐藏背包
         """
-        if self.previous_state:
-            self.state = self.previous_state
-            self.previous_state = None
+        if hasattr(self, '_state_before_inventory') and self._state_before_inventory:
+            if self._state_before_inventory != GAME_STATES["INVENTORY"]:
+                self.state = self._state_before_inventory
+            else:
+                self.state = GAME_STATES["PLAYING"]
         else:
             self.state = GAME_STATES["PLAYING"]
+        self._state_before_inventory = None
     
     def _show_inventory_combat(self) -> None:
         """
@@ -712,7 +715,7 @@ class DungeonGame:
         
         self.combat_system.start_combat(self.player, monster)
         
-        self.previous_state = self.state
+        self._state_before_combat = self.state
         self.state = GAME_STATES["BATTLE"]
         
         for btn in self.combat_action_buttons:
@@ -764,7 +767,15 @@ class DungeonGame:
         elif result.fled:
             self.message_system.info("成功逃离了战斗！")
         
-        self.state = self.previous_state if self.previous_state else GAME_STATES["PLAYING"]
+        if self.state == GAME_STATES["INVENTORY"]:
+            if hasattr(self, '_state_before_combat') and self._state_before_combat:
+                self._state_before_inventory = self._state_before_combat
+        else:
+            if hasattr(self, '_state_before_combat') and self._state_before_combat:
+                self.state = self._state_before_combat
+            else:
+                self.state = GAME_STATES["PLAYING"]
+        
         self.combat_system = None
     
     def _player_attack(self) -> None:
