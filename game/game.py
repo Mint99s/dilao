@@ -125,6 +125,8 @@ class DungeonGame:
         
         self.state = GAME_STATES["MENU"]
         self.previous_state = None
+        self._state_before_inventory = None
+        self._state_before_combat = None
         
         self.player: Optional[Player] = None
         self.game_map: Optional[GameMap] = None
@@ -624,12 +626,22 @@ class DungeonGame:
         隐藏背包
         """
         if hasattr(self, '_state_before_inventory') and self._state_before_inventory:
-            if self._state_before_inventory != GAME_STATES["INVENTORY"]:
-                self.state = self._state_before_inventory
+            previous = self._state_before_inventory
+            
+            if previous == GAME_STATES["BATTLE"]:
+                if self.combat_system and self.combat_system.is_active:
+                    self.state = GAME_STATES["BATTLE"]
+                else:
+                    self.state = GAME_STATES["PLAYING"]
+            elif previous == GAME_STATES["INVENTORY"]:
+                self.state = GAME_STATES["PLAYING"]
+            elif previous in (GAME_STATES["PLAYING"], GAME_STATES["PAUSED"]):
+                self.state = GAME_STATES["PLAYING"]
             else:
                 self.state = GAME_STATES["PLAYING"]
         else:
             self.state = GAME_STATES["PLAYING"]
+        
         self._state_before_inventory = None
     
     def _show_inventory_combat(self) -> None:
@@ -767,13 +779,15 @@ class DungeonGame:
         elif result.fled:
             self.message_system.info("成功逃离了战斗！")
         
-        if self.state == GAME_STATES["INVENTORY"]:
-            if hasattr(self, '_state_before_combat') and self._state_before_combat:
+        current_inventory_state = self.state == GAME_STATES["INVENTORY"]
+        
+        if hasattr(self, '_state_before_combat') and self._state_before_combat:
+            if current_inventory_state:
                 self._state_before_inventory = self._state_before_combat
-        else:
-            if hasattr(self, '_state_before_combat') and self._state_before_combat:
-                self.state = self._state_before_combat
             else:
+                self.state = self._state_before_combat
+        else:
+            if not current_inventory_state:
                 self.state = GAME_STATES["PLAYING"]
         
         self.combat_system = None
@@ -1048,23 +1062,30 @@ class DungeonGame:
                 for component in self.help_components:
                     component.handle_event(event)
             
-            elif self.state == GAME_STATES["PLAYING"]:
+            elif self.state in (GAME_STATES["PLAYING"], GAME_STATES["PAUSED"]):
                 if event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_ESCAPE:
-                        self.state = GAME_STATES["PAUSED"]
-                    elif event.key == pygame.K_i:
-                        self._show_inventory()
-                    elif event.key == pygame.K_SPACE:
-                        self._go_down_stairs()
+                    if self.state == GAME_STATES["PLAYING"]:
+                        if event.key == pygame.K_ESCAPE:
+                            self.state = GAME_STATES["PAUSED"]
+                        elif event.key == pygame.K_i:
+                            self._show_inventory()
+                        elif event.key == pygame.K_SPACE:
+                            self._go_down_stairs()
+                        
+                        elif event.key in (pygame.K_UP, pygame.K_w):
+                            self._handle_player_move(0, -1)
+                        elif event.key in (pygame.K_DOWN, pygame.K_s):
+                            self._handle_player_move(0, 1)
+                        elif event.key in (pygame.K_LEFT, pygame.K_a):
+                            self._handle_player_move(-1, 0)
+                        elif event.key in (pygame.K_RIGHT, pygame.K_d):
+                            self._handle_player_move(1, 0)
                     
-                    elif event.key in (pygame.K_UP, pygame.K_w):
-                        self._handle_player_move(0, -1)
-                    elif event.key in (pygame.K_DOWN, pygame.K_s):
-                        self._handle_player_move(0, 1)
-                    elif event.key in (pygame.K_LEFT, pygame.K_a):
-                        self._handle_player_move(-1, 0)
-                    elif event.key in (pygame.K_RIGHT, pygame.K_d):
-                        self._handle_player_move(1, 0)
+                    elif self.state == GAME_STATES["PAUSED"]:
+                        if event.key == pygame.K_ESCAPE:
+                            self.state = GAME_STATES["PLAYING"]
+                        elif event.key == pygame.K_m:
+                            self._return_to_menu()
                 
                 for component in self.game_ui_components:
                     component.handle_event(event)
@@ -1088,13 +1109,6 @@ class DungeonGame:
             elif self.state == GAME_STATES["VICTORY"]:
                 for component in self.victory_components:
                     component.handle_event(event)
-            
-            elif self.state == GAME_STATES["PAUSED"]:
-                if event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_ESCAPE:
-                        self.state = GAME_STATES["PLAYING"]
-                    elif event.key == pygame.K_m:
-                        self._return_to_menu()
     
     def _update(self, dt: float) -> None:
         """

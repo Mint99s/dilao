@@ -72,8 +72,26 @@ class Room:
         Returns:
             (X, Y)坐标
         """
-        x = random.randint(self.x1 + margin, self.x2 - 1 - margin)
-        y = random.randint(self.y1 + margin, self.y2 - 1 - margin)
+        min_x = self.x1 + margin
+        max_x = self.x2 - 1 - margin
+        
+        if min_x > max_x:
+            min_x = self.x1
+            max_x = self.x2 - 1
+            if min_x > max_x:
+                max_x = min_x
+        
+        min_y = self.y1 + margin
+        max_y = self.y2 - 1 - margin
+        
+        if min_y > max_y:
+            min_y = self.y1
+            max_y = self.y2 - 1
+            if min_y > max_y:
+                max_y = min_y
+        
+        x = random.randint(min_x, max_x)
+        y = random.randint(min_y, max_y)
         return (x, y)
     
     def get_all_points(self, margin: int = 0) -> List[Tuple[int, int]]:
